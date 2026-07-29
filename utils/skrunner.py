@@ -22,6 +22,54 @@ else:
 
 sys.stderr.write("Found SkoolKit in {}\n".format(skool2html.PACKAGE_DIR))
 
+# Monkey-patch AsmWriter for hobbit-specific macros
+from skoolkit.skoolasm import AsmWriter
+from skoolkit import skoolmacro
+from skoolkit.skoolmacro import parse_ints, parse_strings
+
+def _expand_firstletter(self, text, index):
+    end, address = parse_ints(text, index, 1)
+    base = self.snapshot[int(address) & 0xFFFF]
+    extra = self.snapshot[(int(address) + 1) & 0xFFFF]
+    ch = chr(0x40 + (base & 0x1F))
+    suffix = ''
+    if extra & 0x40:
+        suffix = ' (PREPOSITION)'
+    elif extra & 0x20:
+        suffix = ' (SYSTEM_PRONOUN)'
+    if base & 0x40:
+        suffix = ' (ARTICLE_MISC)'
+    if base & 0x80:
+        suffix = ' (DUNNO)'
+    return end, ch + suffix
+
+def _expand_letter(self, text, index):
+    end, address = parse_ints(text, index, 1)
+    b = self.snapshot[int(address) & 0xFFFF]
+    ch = chr(0x40 + (b & 0x1F))
+    suffix = ''
+    if b & 0x80:
+        suffix = ' +$80 (escape)'
+    elif b & 0x40:
+        suffix = ' (PREPOSITION?)'
+    elif b & 0x20:
+        suffix = ' (SYSTEM_PRONOUN?)'
+    return end, ch + suffix
+
+AsmWriter.expand_firstletter = _expand_firstletter
+AsmWriter.expand_letter = _expand_letter
+
+# Catch unknown macros (HTML formatting) gracefully
+_orig_expand = AsmWriter.expand
+def _patched_expand(self, text):
+    try:
+        return _orig_expand(self, text)
+    except skoolmacro.SkoolParsingError:
+        import re
+        cleaned = re.sub(r'#[A-Z0-9_]+(\([^)]*\)|"[^"]*")?\s*', '', text).strip()
+        return cleaned
+AsmWriter.expand = _patched_expand
+
 def run_skool2asm():
     skool2asm.main(sys.argv[1:] + [HOBBIT_SKOOL])
 
