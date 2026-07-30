@@ -13,7 +13,8 @@ Browse the latest release:
 
 To build the current development version, first either install SkoolKit, or
 make a clone of the [SkoolKit repository](https://github.com/skoolkid/skoolkit)
-and point the environment variable SKOOLKIT_HOME at it. Then:
+and point the environment variable SKOOLKIT_HOME at it. You will also need
+python modules art and publish which can be installed using pip.  Then:
 
     $ utils/mkhtml.py
 
